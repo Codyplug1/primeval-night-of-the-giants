@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PRIMEVAL — Night of Giants</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#030407;font-family:Georgia,'Times New Roman',serif;color:#e6dcc4}
+  canvas{display:block}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;background:radial-gradient(ellipse at 50% 60%,rgba(30,22,18,.75),rgba(2,2,4,.98))}
+  h1{font-size:88px;letter-spacing:22px;margin:0 0 0 22px;font-weight:normal;color:#e9dcb8;text-shadow:0 0 40px rgba(255,120,40,.35)}
+  h2{margin:6px 0 40px;font-weight:normal;color:#9a8f7c;letter-spacing:8px;font-size:18px}
+  .btn{background:transparent;border:1px solid #6b5a3e;color:#e6dcc4;padding:12px 36px;margin:6px;font:18px Georgia;letter-spacing:3px;cursor:pointer;min-width:280px;transition:.2s}
+  .btn:hover{background:rgba(120,80,30,.25);border-color:#e0c48a}
+  .row{display:flex;gap:6px;margin:6px}
+  .gfx{min-width:120px}
+  .gfx.on{background:rgba(160,100,30,.35);border-color:#f0d090}
+  .small{color:#857c6c;font-size:13px;margin-top:22px;text-align:center;line-height:1.7;letter-spacing:1px}
+  #loading{display:none;z-index:30}
+  #lwrap{width:420px;height:3px;background:#1a1612;margin-top:20px}
+  #lbar{height:100%;width:0;background:linear-gradient(90deg,#a05a20,#f0c070);transition:width .2s}
+  #ltext{color:#8a8070;margin-top:12px;font-size:14px;letter-spacing:2px}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;transition:opacity .6s}
+  #compass{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:520px;height:26px;border-bottom:1px solid rgba(230,220,196,.25);overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+  #cstrip span{position:absolute;top:2px;transform:translateX(-50%);font-size:15px}
+  .cd{color:#e6dcc4;letter-spacing:2px}.cm{color:#e8b860}
+  #fps{position:absolute;bottom:8px;right:12px;font:11px monospace;color:#5a5650}
+  #card{position:fixed;top:30%;left:0;right:0;text-align:center;z-index:6;pointer-events:none;opacity:0;transition:opacity 1.6s}
+  #card.show{opacity:1}
+  #cardh{font-size:13px;letter-spacing:8px;color:#c89a50}
+  #cardt{font-size:54px;letter-spacing:10px;color:#efe4c8;text-shadow:0 0 30px #000,0 0 60px #000;margin:6px 0}
+  #cardx{font-size:17px;color:#b8ae98;font-style:italic;text-shadow:0 0 12px #000}
+  #help{position:fixed;bottom:22px;left:24px;z-index:6;color:#a89e88;font-size:13px;line-height:1.8;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 0 6px #000}
+  #help.show{opacity:1}
+  #help b{color:#e6dcc4}
+  .lb{position:fixed;left:0;right:0;height:0;background:#000;z-index:4;transition:height 1.2s ease}
+  #lbtop{top:0}#lbbot{bottom:0}
+  #fade{position:fixed;inset:0;background:#000;z-index:15;opacity:1;transition:opacity 4s;pointer-events:none}
+  .panel{position:fixed;inset:0;display:none;z-index:18;background:rgba(3,3,5,.9);align-items:center;justify-content:center;gap:40px}
+  .col{width:420px;max-height:80vh;overflow:auto}
+  .col h3{letter-spacing:6px;color:#c89a50;font-weight:normal;font-size:14px}
+  .entry{border-left:2px solid #6b5a3e;padding:6px 12px;margin:10px 0}
+  .entry b{display:block;font-weight:normal;font-size:19px;color:#efe4c8}
+  .entry span{font-size:13px;color:#a0967f;font-style:italic}
+  .entry.unk b{color:#5a544a}.entry.unk{border-color:#2a261f}
+  #map canvas{border:1px solid #3a3226;max-height:84vh;max-width:84vw}
+  .ptitle{position:absolute;top:24px;width:100%;text-align:center;letter-spacing:8px;color:#8a806c;font-size:13px}
+</style>
+<script type="importmap">
+{"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="menu" class="screen">
+  <h1>PRIMEVAL</h1>
+  <h2>NIGHT OF GIANTS</h2>
+  <button class="btn" id="bContinue" style="display:none">Continue</button>
+  <button class="btn" id="bNew">Begin</button>
+  <div class="small">GRAPHICS</div>
+  <div class="row">
+    <button class="btn gfx" data-g="low">Low</button>
+    <button class="btn gfx" data-g="high">High</button>
+    <button class="btn gfx" data-g="beast">Beast</button>
+  </div>
+  <div class="small">An open world to walk through, not to survive.<br>Use headphones. Turn off the lights.</div>
+</div>
+<div id="loading" class="screen"><h2 style="margin:0">PRIMEVAL</h2><div id="lwrap"><div id="lbar"></div></div><div id="ltext">Loading…</div></div>
+<div id="pause" class="screen" style="display:none">
+  <h1 style="font-size:48px;letter-spacing:12px">PAUSED</h1><br>
+  <button class="btn" id="bResume">Resume</button>
+  <div class="small">GRAPHICS (reloads, your spot is saved)</div>
+  <div class="row">
+    <button class="btn gfx" data-g="low">Low</button>
+    <button class="btn gfx" data-g="high">High</button>
+    <button class="btn gfx" data-g="beast">Beast</button>
+  </div>
+  <button class="btn" id="bQuit">Save &amp; quit to menu</button>
+  <div class="small">T-Rex by Bake3D (CC BY 4.0) · Ash Tyrant model "Animated Tyrannosaurus Rex Dinosaur Running Loop" by LasquetiSpice (CC BY 4.0) · Other dinosaurs by Quaternius (CC0) · Characters by Kay Lousberg / KayKit (CC0) · Textures, trees &amp; sky from Poly Haven (CC0)</div>
+</div>
+<div id="hud">
+  <div id="compass"><div id="cstrip"></div></div>
+  <div id="fps"></div>
+</div>
+<div id="card"><div id="cardh"></div><div id="cardt"></div><div id="cardx"></div></div>
+<div id="help"><b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump · <b>Mouse</b> look · <b>Wheel</b> zoom<br>
+<b>F</b> lantern · <b>C</b> cinematic camera · <b>P</b> photo mode · <b>B</b> movie bars · <b>H</b> hide HUD<br>
+<b>J</b> field journal · <b>M</b> map · <b>X</b> sit · <b>Esc</b> pause</div>
+<div id="journal" class="panel"><div class="ptitle">FIELD JOURNAL · J TO CLOSE</div><div class="col" id="jspecies"></div><div class="col" id="jplaces"></div></div>
+<div id="map" class="panel"><div class="ptitle">MAP · M TO CLOSE</div><canvas id="mapc" width="760" height="760"></canvas></div>
+<div id="lbtop" class="lb"></div><div id="lbbot" class="lb"></div>
+<div id="fade"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
